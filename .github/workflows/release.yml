@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build standalone exe
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name ExtendView
+          --icon extendview\assets\extendview.ico
+          --add-data "extendview\assets\extendview.ico;extendview\assets"
+          --version-file extendview\version_info.txt
+          --paths . run.pyw
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExtendView-windows-x64
+          path: dist/ExtendView.exe
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ExtendView.exe
+          generate_release_notes: true
